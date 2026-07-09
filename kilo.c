@@ -227,22 +227,22 @@ void editorUpdateRow(erow *row){
    
 
     for (j = 0; j<row->size; j++){
-        if (row->chars[j] =='\t') tabs++;
+        if (row->chars[j] =='\t') tabs++;// tab counter 
     }
-    free(row->render);
-    row->render = malloc(row->size + tabs*(KILO_TAB_STOP-1) + 1);
+    free(row->render); //  free memory allocated for previous rendered row
+    row->render = malloc(row->size + tabs*(KILO_TAB_STOP-1) + 1);// account for tabs in rendered row size, adding 1 for null terminator
 
 
     int idx = 0;
     for (j=0 ; j<row->size; j++){
-        if (row->chars[j] == '\t'){
+        if (row->chars[j] == '\t'){ //if character is a tab, add spaces 
             row->render[idx++] = ' ';
-            while(idx % KILO_TAB_STOP != 0) row->render[idx++] = ' ';
+            while(idx % KILO_TAB_STOP != 0) row->render[idx++] = ' '; //add spaces untill we reach the next tab stop
         }else{
-            row->render[idx++] = row->chars[j];
+            row->render[idx++] = row->chars[j]; //otherwise, copy character to rendered row
         }
     }
-    row->render[idx] = '\0';
+    row->render[idx] = '\0'; //add null terminator to the end of 
     row->rsize = idx ;
 }
 
@@ -265,6 +265,25 @@ void editorAppendRow(char *s, size_t len){
 
 }
 
+
+void editorRowInsertChar(erow *row, int at , int c){ 
+      if (at < 0 || at > row->size) at = row->size; // set insertion point to end of row if it's out of bounds
+      row->chars = realloc(row->chars, row->size + 2); // reallocate memory for new characters and a null terminator
+      memmove(&row->chars[at +1], &row->chars[at],row->size - at +1); //shift characters to the right after insertion point 
+      row->size++;
+      row->chars[at] = c;
+      editorUpdateRow(row);
+    }
+
+
+////Editor Operations///
+void editorInsertChar(int c){
+    if (E.cy == E.numrows){
+      editorAppendRow("",0);//if cursor is at the end of file ,append a new row
+    } 
+    editorRowInsertChar(&E.row[E.cy], E.cx , c); //insert character at cursor position in current row
+    E.cx++; // move cursor to right after isnertion  
+}
 
 ///** IO handling**//// */
 void editorOpen(char *filename){
@@ -539,7 +558,12 @@ void editorProcessKeypress(){
         case ARROW_DOWN:
         case ARROW_RIGHT:
             editorMoveCursor(c);
-            break;    }
+            break;    
+        
+        default:
+            editorInsertChar(c);// insert character    
+
+        }
 }
 
 ///*****main****////
