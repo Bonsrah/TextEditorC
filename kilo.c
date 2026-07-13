@@ -23,6 +23,7 @@
 #define KILO_TAB_STOP 8 // constant for tab size
 
 enum editorKey{
+    BACKSPACE = 127,
     ARROW_LEFT = 1000,
     ARROW_RIGHT,
     ARROW_UP,
@@ -523,11 +524,16 @@ void editorProcessKeypress(){
     int c = editorReadkey();
 
     switch (c){
-        case CTRL_KEY('q'):
-            write(STDOUT_FILENO,"\x1b[2J",4); // clear the screen using ANSI escape code
-            write(STDOUT_FILENO,"\x1b[H",3); // move cursor to top-left corner using ANSI escape code
-            exit(0);
-            break;
+    
+    case '\r':
+    //handle enter key press
+    break;
+
+    case CTRL_KEY('q'):
+        write(STDOUT_FILENO,"\x1b[2J",4); // clear the screen using ANSI escape code
+        write(STDOUT_FILENO,"\x1b[H",3); // move cursor to top-left corner using ANSI escape code
+        exit(0);
+        break;
     
     case HOME_KEY:
         E.cx = 0; // move cursor to beginning of line
@@ -552,16 +558,27 @@ void editorProcessKeypress(){
                 editorMoveCursor(c == PAGE_UP ? ARROW_UP : ARROW_DOWN);// move cursor up or down by one page (number of rows in the terminal) based on whether PAGE_UP or PAGE_DOWN key was pressed
         }        
         break;
+    case DEL_KEY:
+    case BACKSPACE:
+    case CTRL_KEY('h'):
+        break;
 
-        case ARROW_UP:
-        case ARROW_LEFT:
-        case ARROW_DOWN:
-        case ARROW_RIGHT:
-            editorMoveCursor(c);
-            break;    
+
+
+    case ARROW_UP:
+    case ARROW_LEFT:
+    case ARROW_DOWN:
+    case ARROW_RIGHT:
+        editorMoveCursor(c);
+        break;    
         
-        default:
-            editorInsertChar(c);// insert character    
+    case CTRL_KEY('l'):
+    case '\x1b':
+        break;
+
+    default:
+        editorInsertChar(c);// insert character    
+        break;
 
         }
 }
