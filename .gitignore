@@ -1,10 +1,18 @@
 #ignore txts
-.txt
+*.txt
 
 #ignore output and buildfiles
 dist/
 build/
-.o
-.out
+*.o
+*.out
 
 
+#ignore environment files
+.env
+
+#ignore vscode files
+.vscode/
+
+#ignore kilo
+kilo
