@@ -354,7 +354,6 @@ void editorSave(){
 }
 
 
-}
 ///***append buffer****/
 
 struct abuf{
