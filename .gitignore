@@ -1,0 +1,10 @@
+#ignore txts
+.txt
+
+#ignore output and buildfiles
+dist/
+build/
+.o
+.out
+
+
