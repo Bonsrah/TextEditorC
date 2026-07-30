@@ -22,6 +22,7 @@
 #define CTRL_KEY(k) ((k) & 0x1f) // macro to convert
 #define KIL0_VERSION "0.01" //macro to define version number of the editor
 #define KILO_TAB_STOP 8 // constant for tab size
+#define KILO_QUIT_TIMES 3
 
 enum editorKey{
     BACKSPACE = 127,
@@ -59,12 +60,17 @@ struct editorConfig{
     int numrows; // number of rows in the text buffer
     struct termios orig_termios; // store original terminal settings
     erow *row;
+    int dirty; 
     char *filename; // file being edited
     char statusmsg[80]; // status message to display in the status bar
     time_t statusmsg_time; // time when the status message was set
 };
 
 struct editorConfig E; // global variable to store editor configuration
+
+//***prototypes **/
+void editorSetStatusMessage(const char *fmt, ...);
+
 
 ////*****terminal*****//////
 void die(const char *s){
@@ -264,7 +270,7 @@ void editorAppendRow(char *s, size_t len){
 
     
     E.numrows++; // increment number of rows since we have added a new 
-
+    E.dirty++; // increment dirty buffer whenever a 
 }
 
 
@@ -275,6 +281,7 @@ void editorRowInsertChar(erow *row, int at , int c){
       row->size++;
       row->chars[at] = c;
       editorUpdateRow(row);
+      E.dirty++; //increased dirty buffer whenever a character is inserted
     }
 
 
@@ -309,6 +316,7 @@ void editorOpen(char *filename){
     }
     free(line); // free memory allocated for line buffer
     fclose(fp); // close the file pointer
+    E.dirty = 0 ; // set dirty flag to zero whenever a file is open
 }
 
 char *editorRowsToString(int *buflen) {
@@ -345,12 +353,15 @@ void editorSave(){
       if (write(fd, buf, len) == len) {
         close(fd);
         free(buf);
+        E.dirty = 0; //set dirty flag to zero whenever file is saved
+        editorSetStatusMessage("%d bytes written to disk",len);
         return;
       }
     }
     close(fd);
   }
   free(buf);
+  editorSetStatusMessage("Can't save! I/O error: %s", strerror(errno)); // convert error message to human readable code 
 }
 
 
@@ -440,7 +451,7 @@ void editorDrawRows(struct abuf *ab){
 void editorDrawStatusBar(struct abuf *ab){
     abAppend(ab, "\x1b[7m",4); // enable inverted colors using ANSI escape code
     char status[80], rstatus[80];
-    int len = snprintf(status, sizeof(status), "%.20s - %d lines", E.filename ? E.filename : "[No Name]", E.numrows); // write message to status buffer, use No Name if no filename is provided
+    int len = snprintf(status, sizeof(status), "%.20s - %d lines %s", E.filename ? E.filename : "[No Name]", E.numrows, E.dirty ? "(modified)": ""); // write message to status buffer, use No Name if no filename is provided
     // snprintf returns number of characters written to buffer
     int rlen = snprintf(rstatus, sizeof(rstatus),"%d/%d",E.cy +1  , E.numrows); // write number of lines and current line 
     if (len > E.screencols) len = E.screencols; // if message length exceeds screen width . truncate to fit screen width
@@ -497,8 +508,8 @@ void editorRefreshScreen(){
 
 
 void editorSetStatusMessage(const char *fmt, ...){
-    va_list ap;
-    va_start(ap, fmt);
+    va_list ap; //type for holding multiple parameters
+    va_start(ap, fmt); // initializes ap
     vsnprintf(E.statusmsg, sizeof(E.statusmsg), fmt, ap); // format status message using variable argument list and store it in editor config
     va_end(ap);
     E.statusmsg_time = time(NULL); // set status message time to current time
@@ -518,6 +529,7 @@ void initEditor(){
     E.filename = NULL; // initialize filename pointer to NULL
     E.statusmsg[0] = '\0'; // initalize status message to an empty string
     E.statusmsg_time = 0 ; // initialize status message time to 0
+    E.dirty = 0;
 
     if(getWindowSize(&E.screenrows, &E.screencols) == -1){
         die("getWindowSize");
@@ -567,6 +579,8 @@ void editorMoveCursor(int key){
 void editorProcessKeypress(){
     int c = editorReadkey();
 
+    static int quit_times = KILO_QUIT_TIMES;
+
     switch (c){
     
     case '\r':
@@ -574,6 +588,12 @@ void editorProcessKeypress(){
     break;
 
     case CTRL_KEY('q'):
+    if (E.dirty && quit_times > 0){
+        editorSetStatusMessage("WARNING!!!! File has unsaved changes. Press Ctrl-Q %d more times to quit",quit_times);
+        quit_times--;
+        return;
+    }
+        
         write(STDOUT_FILENO,"\x1b[2J",4); // clear the screen using ANSI escape code
         write(STDOUT_FILENO,"\x1b[H",3); // move cursor to top-left corner using ANSI escape code
         exit(0);
@@ -629,6 +649,7 @@ void editorProcessKeypress(){
         break;
 
         }
+     quit_times = KILO_QUIT_TIMES;    
 }
 
 ///*****main****////
@@ -640,7 +661,7 @@ int main(int argc, char *argv[]){
    editorOpen(argv[1]);
 }
    
-editorSetStatusMessage("HELP: Ctrl-Q = quit");
+editorSetStatusMessage("HELP: Ctrl-S = save |Ctrl-Q = quit");
    while (1){
      editorRefreshScreen();
      editorProcessKeypress();
