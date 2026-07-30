@@ -16,6 +16,7 @@
 #include <string.h>
 #include <time.h>
 #include <stdarg.h>
+#include <fcntl.h>
 
 //****defines****//////
 #define CTRL_KEY(k) ((k) & 0x1f) // macro to convert
@@ -310,6 +311,50 @@ void editorOpen(char *filename){
     fclose(fp); // close the file pointer
 }
 
+char *editorRowsToString(int *buflen) {
+  int totlen = 0;
+  int j;
+  for (j = 0; j < E.numrows; j++)
+    totlen += E.row[j].size + 1; // add 1 for the newline character at the end
+
+  *buflen = totlen; // buffer length set to total length of all rows
+  char *buf = malloc(totlen); //allocate memory
+  char *p = buf; // pointer to current position in buffer
+
+  for (j = 0; j < E.numrows; j++) {
+    memcpy(p, E.row[j].chars, E.row[j].size); // copy characters of current row to buffer
+    p += E.row[j].size; //advance pointer to end of copied characters
+    *p = '\n'; // add newline character to buffer
+    p++; //advance pointer to immediate next position in buffer
+  }
+  return buf;
+}
+
+
+
+void editorSave(){
+     //first check if file exist
+     if (E.filename == NULL)return;
+     /// convert editor contents to string
+     int len ;
+     char *buf = editorRowsToString(&len);
+     //open and read file or create file
+     int fd = open(E.filename, O_RDWR | O_CREAT,0644);
+    if (fd != -1) {
+    if( ftruncate(fd, len) != -1) {
+      if (write(fd, buf, len) == len) {
+        close(fd);
+        free(buf);
+        return;
+      }
+    }
+    close(fd);
+  }
+  free(buf);
+}
+
+
+}
 ///***append buffer****/
 
 struct abuf{
@@ -533,6 +578,10 @@ void editorProcessKeypress(){
         write(STDOUT_FILENO,"\x1b[2J",4); // clear the screen using ANSI escape code
         write(STDOUT_FILENO,"\x1b[H",3); // move cursor to top-left corner using ANSI escape code
         exit(0);
+        break;
+
+    case CTRL_KEY('s'):
+        editorSave();
         break;
     
     case HOME_KEY:
