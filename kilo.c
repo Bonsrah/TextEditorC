@@ -274,6 +274,20 @@ void editorAppendRow(char *s, size_t len){
 }
 
 
+
+void editorFreeRow(erow *row) {
+  free(row->render);
+  free(row->chars);
+}//free memory allocated for the rendered row and the characters in the row
+
+void editorDelRow(int at) {
+  if (at < 0 || at >= E.numrows) return;
+  editorFreeRow(&E.row[at]);
+  memmove(&E.row[at], &E.row[at + 1], sizeof(erow) * (E.numrows - at - 1)); // shift rows after the deleted row up by one position using memmove
+  E.numrows--; // decrement number of rows after deletion
+  E.dirty++; // modify dirty buffer 
+}
+
 void editorRowInsertChar(erow *row, int at , int c){ 
       if (at < 0 || at > row->size) at = row->size; // set insertion point to end of row if it's out of bounds
       row->chars = realloc(row->chars, row->size + 2); // reallocate memory for new characters and a null terminator
@@ -283,6 +297,46 @@ void editorRowInsertChar(erow *row, int at , int c){
       editorUpdateRow(row);
       E.dirty++; //increased dirty buffer whenever a character is inserted
     }
+
+void editorRowAppendString(erow *row, char *s, size_t len) {
+  row->chars = realloc(row->chars, row->size + len + 1); //reallocate memory for new character accomodation
+  memcpy(&row->chars[row->size], s, len); // copy new string to the end of the row's characters using memcpy
+  row->size += len; // update row size to include new string
+  row->chars[row->size] = '\0'; // add null terminator to the end of the row's charactes
+  editorUpdateRow(row); // update the rendered row to reflect changes made  
+  E.dirty++;
+}
+
+    
+void editorRowDelChar(erow *row, int at) {
+  if (at < 0 || at >= row->size) return; //check if the deletion point is valid
+
+  memmove(&row->chars[at], &row->chars[at + 1], row->size - at); //using memcopy to override the character at deletion point with characters to the right
+  row->size--;
+  editorUpdateRow(row);
+  E.dirty++;
+}// delete character at specific postion in row
+
+
+void editorDelChar() {
+  if (E.cy == E.numrows) return;
+  if (E.cx == 0 && E.cy  ==0) return;// check if the cursor is at the beginning of the row 
+  erow *row = &E.row[E.cy];
+  if (E.cx > 0) {
+    editorRowDelChar(row, E.cx - 1);
+    E.cx--; 
+  } else {
+    E.cx = E.row[E.cy-1].size; //  move cursor to the end of previos vow
+    E.cx = E.row[E.cy - 1].size;
+    editorRowAppendString(&E.row[E.cy - 1], row->chars, row->size);
+    editorDelRow(E.cy);
+    E.cy--;
+  };
+
+} // implement editorDelchar to delete character to the left of the cursor position in current row
+
+
+
 
 
 ////Editor Operations///
@@ -627,6 +681,9 @@ void editorProcessKeypress(){
         }        
         break;
     case DEL_KEY:
+    if (c == DEL_KEY) editorMoveCursor(ARROW_RIGHT);
+        editorDelChar();
+        break;  
     case BACKSPACE:
     case CTRL_KEY('h'):
         break;
@@ -669,4 +726,3 @@ editorSetStatusMessage("HELP: Ctrl-S = save |Ctrl-Q = quit");
 
    return 0;
 }
-
