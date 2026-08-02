@@ -254,10 +254,13 @@ void editorUpdateRow(erow *row){
     row->rsize = idx ;
 }
 
-void editorAppendRow(char *s, size_t len){
+void editorInsertRow(int at ,char *s, size_t len){
+    if (at<0 || at > E.numrows) return; 
     E.row = realloc(E.row, sizeof(erow) * (E.numrows + 1)); // reallocate memory for the row array to accommodate a new row
+    memmove(&E.row[at+1], &E.row[at], sizeof(erow)*(E.numrows - at)); //shift rows after the insertion point by one position down 
 
-    int at = E.numrows; // get index of new row to be added
+
+
     E.row[at].size = len;
     E.row[at].chars = malloc(len+1); // allocate memory for row characters, adding 1 for null terminator
     memcpy(E.row[at].chars,s,len); // copy line into row characters using memcpy
@@ -342,10 +345,25 @@ void editorDelChar() {
 ////Editor Operations///
 void editorInsertChar(int c){
     if (E.cy == E.numrows){
-      editorAppendRow("",0);//if cursor is at the end of file ,append a new row
+      editorInsertRow(E.numrows,"",0);//if cursor is at the end of file ,append a new row
     } 
     editorRowInsertChar(&E.row[E.cy], E.cx , c); //insert character at cursor position in current row
     E.cx++; // move cursor to right after isnertion  
+}
+
+void editorInsertNewline() {
+  if (E.cx == 0) {
+    editorInsertRow(E.cy, "", 0); // insert a new row at the current cursor position
+  } else {
+    erow *row = &E.row[E.cy]; // get current row at cursor position
+    editorInsertRow(E.cy + 1, &row->chars[E.cx], row->size - E.cx); //insert a new row after the current row and copy the characters to the right of the cursor position
+    row = &E.row[E.cy]; // update row pointer to current row   
+    row->size = E.cx; //update size of current row to reflect the character to the left of cursor
+    row->chars[row->size] = '\0';
+    editorUpdateRow(row); 
+  }
+  E.cy++; // move cursor down
+  E.cx = 0; // move cursor to beginning of new row 
 }
 
 ///** IO handling**//// */
@@ -365,7 +383,7 @@ void editorOpen(char *filename){
     while ((linelen = getline(&line, &linecap, fp)) != -1){
         while (linelen >0 && (line[linelen -1] == '\n' || line[linelen -1] == '\r')) linelen--; // remove any trailing newline or carriage return characters from the end of the line
     
-        editorAppendRow(line,linelen); // append the line to the editor's text buffer using editorAppendRow function
+        editorInsertRow(E.numrows,line,linelen); // append the line to the editor's text buffer using editorInsertRow function
        
     }
     free(line); // free memory allocated for line buffer
