@@ -70,7 +70,8 @@ struct editorConfig E; // global variable to store editor configuration
 
 //***prototypes **/
 void editorSetStatusMessage(const char *fmt, ...);
-
+void editorRefreshScreen();
+char *editorPrompt(char *prompt);
 
 ////*****terminal*****//////
 void die(const char *s){
@@ -215,7 +216,7 @@ int getWindowSize(int *rows, int *cols){
 
 }
 
-///**row operations */1
+///**row operations */
 
 int editorRowCxToRx(erow *row, int cx){
     int rx = 0;
@@ -414,7 +415,13 @@ char *editorRowsToString(int *buflen) {
 
 void editorSave(){
      //first check if file exist
-     if (E.filename == NULL)return;
+     if (E.filename == NULL){
+        E.filename = editorPrompt("Save as: %s Press ESC to cancel");
+        if (E.filename == NULL){
+            editorSetStatusMessage("Save aborted");
+            return;
+        }
+    };
      /// convert editor contents to string
      int len ;
      char *buf = editorRowsToString(&len);
@@ -589,6 +596,39 @@ void editorSetStatusMessage(const char *fmt, ...){
 
 
 ///*****input*****//////
+
+char *editorPrompt(char *prompt) {
+  size_t bufsize = 128;
+  char *buf = malloc(bufsize); //allocating memory for a buffer
+  size_t buflen = 0;
+  buf[0] = '\0'; // initialiizing buffer to an empty string
+  while (1) {
+    editorSetStatusMessage(prompt, buf); // set status message to prompt with current buffer contents
+    editorRefreshScreen();
+    int c = editorReadKey();
+    if( c == DEL_KEY || c == BACKSPACE || c == CTRL_KEY('h')){
+        if (buflen != 0) buf[--buflen] = '\0'; //if user presses backspace or delete and buffer is not empty, remove the last character
+    }
+    else if(c == '\x1b'){
+        editorSetStatusMessage(""); //clear status message if escape character
+        free(buf);
+        return NULL;// cancel prompt and return NUL
+    }
+    else if (c == '\r') {
+      if (buflen != 0) {
+        editorSetStatusMessage(""); // clear status message if user presses enter and buffer is not empty
+        return buf; // return buffer contents
+      }
+    } else if (!iscntrl(c) && c < 128) { // if character is printable , add it to the buffer
+      if (buflen == bufsize - 1) {
+        bufsize *= 2;
+        buf = realloc(buf, bufsize); // reallocate buffer when it is full
+      }
+      buf[buflen++] = c; // add character to buffer and increment buffer lenfth 
+      buf[buflen] = '\0';
+    }
+  }
+}
 
 void initEditor(){
     E.cx = 0; // initialize cursor x position to 0
