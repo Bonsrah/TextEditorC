@@ -657,7 +657,8 @@ void editorProcessKeypress(){
     
     case '\r':
     //handle enter key press
-    break;
+        editorInsertNewline();
+        break;
 
     case CTRL_KEY('q'):
     if (E.dirty && quit_times > 0){
